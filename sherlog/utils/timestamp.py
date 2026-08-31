@@ -35,6 +35,16 @@ TIMESTAMP_PATTERNS = [
 
 def extract_timestamp(line: str) -> datetime | None:
     """Extract and normalize a timestamp from a log line."""
+    
+    # ── Fix: truncate nanoseconds to microseconds ──────────────────────
+    # Docker uses 9-digit subseconds e.g. 2026-08-04T14:03:05.123456789Z
+    # Python strptime only handles 6 digits — strip the extra 3
+    line = re.sub(
+        r'(\d{2}:\d{2}:\d{2})\.(\d{6})\d+(Z|[+-]\d{2}:?\d{2})',
+        r'\1.\2\3',
+        line
+    )
+    
     for pattern, formats in TIMESTAMP_PATTERNS:
         match = re.search(pattern, line)
         if not match:

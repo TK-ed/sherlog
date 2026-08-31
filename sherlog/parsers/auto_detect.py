@@ -9,10 +9,25 @@ from collections.abc import Callable
 
 LOGFMT_RE = re.compile(r"\w+=\S+")
 
+# Matches Docker Compose prefix:
+# "2026-08-04T14:03:05.123456789Z service-1  | actual log line"
+DOCKER_PREFIX_RE = re.compile(r'^\S+Z\s+\S+\s+\|\s+')
+
+
+def strip_docker_prefix(line: str) -> str:
+    """Strip Docker Compose timestamp prefix from a line."""
+    match = DOCKER_PREFIX_RE.match(line)
+    if match:
+        return line[match.end():]
+    return line
+
 
 def detect_format(lines: list[str]) -> str:
     """Returns 'json', 'logfmt', or 'plaintext'."""
-    sample = [line.strip() for line in lines if line.strip()][:20]
+
+    # ✅ Strip Docker prefix BEFORE scoring
+    sample = [strip_docker_prefix(l.strip()) for l in lines if l.strip()][:20]
+
     json_score = logfmt_score = 0
 
     for line in sample:
@@ -32,16 +47,3 @@ def detect_format(lines: list[str]) -> str:
         return "logfmt"
     return "plaintext"
 
-
-def get_parser(fmt: str) -> Callable:
-    if fmt == "json":
-        from sherlog.parsers import json_parser
-
-        return json_parser.parse_line
-    if fmt == "logfmt":
-        from sherlog.parsers import logfmt_parser
-
-        return logfmt_parser.parse_line
-    from sherlog.parsers import plaintext_parser
-
-    return plaintext_parser.parse_line
