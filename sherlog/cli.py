@@ -67,6 +67,9 @@ def run(
     bucket_size: int = typer.Option(
         60, "--bucket", help="Bucket size in seconds for rate analysis"
     ),
+    sensitivity: str = typer.Option(
+        "medium", "--sensitivity", help="Detection sensitivity: low | medium | high"
+    ),
 ):
     """
     Analyze logs from files, Docker containers, or stdin and generate a postmortem.
@@ -146,7 +149,13 @@ def run(
     buckets = bucket_events(timeline, bucket_seconds=bucket_size)
     rates = error_rate_per_bucket(buckets)
     unique_svcs = list({e.service for e in timeline})
-    anomalies = run_all(timeline, rates, unique_svcs)
+    anomalies = run_all(
+        timeline,
+        rates,
+        unique_svcs,
+        bucket_seconds=bucket_size,
+        sensitivity=sensitivity,
+    )
     console.print(f"   [anomaly]⚠  {len(anomalies)} anomalies detected[/anomaly]")
 
     # ── Terminal output ───────────────────────────────────────────────────
