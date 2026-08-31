@@ -1,12 +1,12 @@
-# Contributing to Mr. Autopsy
+# Contributing to sherlog
 
-Thank you for considering contributing to **Mr. Autopsy**! 🎉
+Thank you for considering contributing to **sherlog**! 🎉
 
 Contributions of all kinds are welcome, including bug fixes, new log parsers, anomaly detection improvements, documentation updates, and feature ideas.
 
 ## Prerequisites
 
-Mr. Autopsy uses **uv** for Python dependency management and reproducible environments.
+sherlog uses **uv** for Python dependency management and reproducible environments.
 
 Install `uv` if you do not have it:
 
@@ -133,7 +133,7 @@ When reporting a bug, include:
 
 * Operating system
 * Python version
-* Mr. Autopsy version or commit hash
+* sherlog version or commit hash
 * Command that caused the issue
 * Expected behavior
 * Actual behavior
@@ -161,4 +161,4 @@ Contributions are especially welcome in:
 * Documentation
 * Test coverage
 
-Thank you for helping improve Mr. Autopsy!
+Thank you for helping improve sherlog!
