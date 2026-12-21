@@ -131,6 +131,9 @@ Options:
 
 Format is **auto-detected** — you never need to specify it.
 
+ISO timestamps preserve explicit UTC offsets (for example `+05:30`). Lowercase `t`/`z`
+and a space in place of T are accepted; a timestamp without an offset still assumes UTC.
+
 ### JSON (pino, winston, structlog, zerolog)
 ```json
 {"time":"2026-08-04T14:03:05Z","level":"error","msg":"DB timeout","service":"api"}

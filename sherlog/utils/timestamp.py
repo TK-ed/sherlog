@@ -5,13 +5,15 @@ Timestamp normalization — handles any format a log might throw at us.
 import re
 from datetime import UTC, datetime
 
-# Common timestamp patterns, ordered by specificity
+# RFC 3339 also permits lowercase t/z. Keep the existing basic offset form (+0530)
+# and accept an explicit offset on the space-separated log format as well.
+_ISO_WITH_OFFSET = re.compile(
+    r"\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}:\d{2}(?:\.\d+)?"
+    r"(?:[Zz]|[+-](?:[01]\d|2[0-3]):?[0-5]\d)"
+)
+
+# Other timestamp patterns, ordered by specificity
 TIMESTAMP_PATTERNS = [
-    # ISO 8601 with timezone
-    (
-        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})",
-        ["%Y-%m-%dT%H:%M:%S.%f%z", "%Y-%m-%dT%H:%M:%S%z"],
-    ),
     # ISO 8601 no timezone
     (
         r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?",
@@ -35,16 +37,14 @@ TIMESTAMP_PATTERNS = [
 
 def extract_timestamp(line: str) -> datetime | None:
     """Extract and normalize a timestamp from a log line."""
-    
-    # ── Fix: truncate nanoseconds to microseconds ──────────────────────
-    # Docker uses 9-digit subseconds e.g. 2026-08-04T14:03:05.123456789Z
-    # Python strptime only handles 6 digits — strip the extra 3
-    line = re.sub(
-        r'(\d{2}:\d{2}:\d{2})\.(\d{6})\d+(Z|[+-]\d{2}:?\d{2})',
-        r'\1.\2\3',
-        line
-    )
-    
+
+    if match := _ISO_WITH_OFFSET.search(line):
+        try:
+            # Python 3.11+ accepts Z and truncates excess fractional digits to microseconds.
+            return datetime.fromisoformat(match[0].upper())
+        except ValueError:
+            pass
+
     for pattern, formats in TIMESTAMP_PATTERNS:
         match = re.search(pattern, line)
         if not match:

@@ -1,5 +1,7 @@
 """Tests for log parsers."""
 
+import pytest
+
 from sherlog.parsers.auto_detect import detect_format
 from sherlog.parsers.json_parser import parse_line as json_parse
 from sherlog.parsers.logfmt_parser import parse_line as logfmt_parse
@@ -57,6 +59,35 @@ class TestPlaintextParser:
     def test_info_default(self):
         e = plain_parse("2026-08-04 14:00:00 INFO server started")
         assert e.level == "INFO"
+
+
+@pytest.mark.parametrize(
+    ("stamp", "expected"),
+    [
+        ("2026-08-05T12:30:45Z", "2026-08-05T12:30:45+00:00"),
+        ("2026-08-05t12:30:45z", "2026-08-05T12:30:45+00:00"),
+        ("2026-08-05T12:30:45+05:30", "2026-08-05T12:30:45+05:30"),
+        ("2026-08-05 12:30:45+05:30", "2026-08-05T12:30:45+05:30"),
+        ("2026-08-05t12:30:45-03:30", "2026-08-05T12:30:45-03:30"),
+        ("2026-08-05T12:30:45.123456789Z", "2026-08-05T12:30:45.123456+00:00"),
+        ("2026-08-05T12:30:45-0330", "2026-08-05T12:30:45-03:30"),
+        ("2026-08-05 12:30:45", "2026-08-05T12:30:45+00:00"),
+        ("05/Aug/2026:12:30:45 +0530", "2026-08-05T12:30:45+05:30"),
+    ],
+)
+def test_plaintext_preserves_timestamp_offset(stamp, expected):
+    event = plain_parse(f"{stamp} INFO sample event 902")
+    assert event is not None
+    assert event.timestamp is not None
+    assert event.timestamp.isoformat() == expected
+
+
+def test_mixed_offset_formats_correlate_at_the_same_instant():
+    plain = plain_parse("2026-08-05 12:30:45+05:30 INFO index complete")
+    structured = json_parse('{"time":"2026-08-05T07:00:45Z","msg":"index complete"}')
+    assert plain is not None and structured is not None
+    assert plain.timestamp is not None and structured.timestamp is not None
+    assert plain.timestamp == structured.timestamp
 
 
 class TestAutoDetect:
