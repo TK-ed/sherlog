@@ -20,10 +20,10 @@ from sherlog.ingest.docker_reader import read_docker
 from sherlog.ingest.file_reader import read_file
 from sherlog.ingest.stdin_reader import read_stdin
 from sherlog.report import markdown as md_report
-from sherlog.utils.colors import console, level_style
+from sherlog.utils.colors import THEME, console, level_style
 
 app = typer.Typer(help="🔬 sherlog — turn logs into postmortems")
-err = Console(stderr=True)
+err = Console(stderr=True, theme=THEME)
 
 
 def _parse_dt(value: str, name: str) -> datetime:
@@ -77,7 +77,8 @@ def run(
       sherlog --docker my-api --since 2h\n
       kubectl logs my-pod | sherlog --stdin\n
     """
-    console.print(
+    progress = err if output == "json" else console
+    progress.print(
         Panel.fit(
             "[bold white]🔬 sherlog[/bold white] [dim]— incident postmortem generator[/dim]",
             border_style="cyan",
@@ -89,68 +90,68 @@ def run(
     all_services = []
 
     if not files and not docker and not stdin:
-        console.print("[red]Error:[/red] Provide at least one of --file, --docker, or --stdin")
+        progress.print("[red]Error:[/red] Provide at least one of --file, --docker, or --stdin")
         raise typer.Exit(1)
 
     if files:
         for i, f in enumerate(files):
             svc = services[i] if services and i < len(services) else None
-            console.print(f"[dim]📂 Reading:[/dim] {f}")
+            progress.print(f"[dim]📂 Reading:[/dim] {f}")
             try:
                 events = list(read_file(f, service=svc))
                 streams.append(events)
                 detected_svcs = list({e.service for e in events})
                 all_services.extend(detected_svcs)
-                console.print(
+                progress.print(
                     f"   [green]✓[/green] {len(events):,} events "
                     f"([service]{', '.join(detected_svcs)}[/service])"
                 )
             except FileNotFoundError as e:
-                console.print(f"   [red]✗[/red] {e}")
+                progress.print(f"   [red]✗[/red] {e}")
 
     if docker:
         for container in docker:
-            console.print(f"[dim]🐳 Docker:[/dim] {container}")
+            progress.print(f"[dim]🐳 Docker:[/dim] {container}")
             try:
                 events = list(read_docker(container, since=since))
                 streams.append(events)
                 detected_svcs = list({e.service for e in events})
                 all_services.extend(detected_svcs)
-                console.print(f"   [green]✓[/green] {len(events):,} events")
+                progress.print(f"   [green]✓[/green] {len(events):,} events")
             except RuntimeError as e:
-                console.print(f"   [red]✗[/red] {e}")
+                progress.print(f"   [red]✗[/red] {e}")
 
     if stdin:
-        console.print("[dim]⌨️  Reading stdin...[/dim]")
+        progress.print("[dim]⌨️  Reading stdin...[/dim]")
         events = list(read_stdin(service=stdin_service))
         streams.append(events)
         all_services.append(stdin_service)
-        console.print(f"   [green]✓[/green] {len(events):,} events")
+        progress.print(f"   [green]✓[/green] {len(events):,} events")
 
     if not streams:
-        console.print("[red]No events collected. Exiting.[/red]")
+        progress.print("[red]No events collected. Exiting.[/red]")
         raise typer.Exit(1)
 
     # ── Build timeline ────────────────────────────────────────────────────
-    console.print("\n[dim]⏱  Building timeline...[/dim]")
+    progress.print("\n[dim]⏱  Building timeline...[/dim]")
     timeline = build_timeline(streams)
 
     if from_dt or to_dt:
         f_dt = _parse_dt(from_dt, "--from") if from_dt else None
         t_dt = _parse_dt(to_dt, "--to") if to_dt else None
         timeline = filter_window(timeline, f_dt, t_dt)
-        console.print(f"   [dim]Window filter applied: {len(timeline):,} events remain[/dim]")
+        progress.print(f"   [dim]Window filter applied: {len(timeline):,} events remain[/dim]")
 
     # ── Detect anomalies ─────────────────────────────────────────────────
-    console.print("[dim]🔍 Running anomaly detection...[/dim]")
+    progress.print("[dim]🔍 Running anomaly detection...[/dim]")
     buckets = bucket_events(timeline, bucket_seconds=bucket_size)
     rates = error_rate_per_bucket(buckets)
     unique_svcs = list({e.service for e in timeline})
     anomalies = run_all(timeline, rates, unique_svcs)
-    console.print(f"   [anomaly]⚠  {len(anomalies)} anomalies detected[/anomaly]")
+    progress.print(f"   [anomaly]⚠  {len(anomalies)} anomalies detected[/anomaly]")
 
     # ── Terminal output ───────────────────────────────────────────────────
-    if output in ("terminal", "markdown", "json"):
+    if output in ("terminal", "markdown"):
         _print_terminal_summary(timeline, anomalies, unique_svcs)
 
     # ── Generate report ───────────────────────────────────────────────────
@@ -159,7 +160,7 @@ def run(
         report_text = md_report.generate(timeline, anomalies, unique_svcs)
 
     if output == "markdown":
-        console.print("\n" + report_text)
+        progress.print("\n" + report_text)
 
     if output == "json":
         import json
@@ -173,15 +174,15 @@ def run(
                 for a in anomalies
             ],
         }
-        console.print(json.dumps(data, indent=2))
+        typer.echo(json.dumps(data, indent=2))
 
     if save:
         if report_text is None:
             report_text = md_report.generate(timeline, anomalies, unique_svcs)
         Path(save).write_text(report_text)
-        console.print(f"\n[success]💾 Report saved to:[/success] {save}")
+        progress.print(f"\n[success]💾 Report saved to:[/success] {save}")
 
-    console.print("\n[success]✅ Done.[/success]")
+    progress.print("\n[success]✅ Done.[/success]")
 
 
 def _print_terminal_summary(timeline, anomalies, services):
