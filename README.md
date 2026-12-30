@@ -217,7 +217,8 @@ Outputs a complete postmortem document:
 ```bash
 sherlog --file api.log --output json
 ```
-Machine-readable output for scripting or integrations.
+On success, stdout contains a single JSON document. Progress and diagnostics
+go to stderr. Redirect stdout to keep the JSON; `--save` still writes Markdown.
 
 ---
 
